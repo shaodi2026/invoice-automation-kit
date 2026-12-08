@@ -251,3 +251,21 @@ values and verify the parser recovers them exactly.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+
+## FAQ
+### How can I automate invoice processing with Python?
+
+Run invoice-automation-kit on a folder of invoice text exports: `python -m invoice_automation_kit process sample_invoices --out out`. It extracts the key fields from each file, validates them, and writes an Excel-ready CSV plus a monthly summary and a per-file processing log. No third-party packages are needed — Python 3.11+ standard library only.
+### Does it handle Chinese invoices (发票)?
+
+Yes. The extraction rules cover Chinese labels such as 发票号码 (invoice number), 价税合计 (total), and 税号 (tax ID), Chinese date formats like 2026年12月8日, and simple Chinese uppercase amounts (壹万贰仟元整 → 12000), alongside English variants.
+### How are duplicate invoices handled?
+
+Each invoice gets a fingerprint of invoice number + vendor + total. Later copies are flagged DUPLICATE and excluded from money sums, so the same invoice submitted twice is never counted twice.
+### What if an invoice has errors, like tax exceeding the total?
+
+It is flagged with a stable machine-readable anomaly code (missing field, negative or zero total, tax exceeding total, subtotal + tax mismatch, future or expired date) and listed in the processing log instead of being silently summed.
+---
+
+*Need this adapted to your files and rules, or done for you? Custom service: [Data Cleaning — Excel/CSV to analysis-ready files](https://www.fiverr.com/dishaodev/clean-your-messy-excel-or-csv-data-and-return-a-tidy-analysis-ready-file) (from $30). Related open-source tools: [expense-tracker-pro](https://github.com/xx6708603-sys/expense-tracker-pro), [data-quality-checker](https://github.com/xx6708603-sys/data-quality-checker), [spreadsheet-automation-pro](https://github.com/xx6708603-sys/spreadsheet-automation-pro).*
