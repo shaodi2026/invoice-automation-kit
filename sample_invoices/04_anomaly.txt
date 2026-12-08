@@ -1,0 +1,9 @@
+Invoice
+Invoice No.: INV-FUTURE-7
+Invoice Date: 2027-01-15
+Vendor: Gamma Consulting
+Tax ID: 99-7654321
+Currency: USD
+Subtotal: $100.00
+Tax: $60.00
+Total: $50.00

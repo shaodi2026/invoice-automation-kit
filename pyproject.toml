@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invoice-automation-kit"
+version = "0.1.0"
+description = "Zero-dependency batch invoice text parser: field extraction, deduplication, anomaly flags, Excel-compatible CSV and monthly summaries."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "invoice-automation-kit contributors" }]
+keywords = ["invoice", "expenses", "csv", "automation", "bookkeeping"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Office/Business :: Financial :: Accounting",
+]
+dependencies = []
+
+[project.scripts]
+invoice-automation-kit = "invoice_automation_kit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/"
+
+[tool.setuptools.packages.find]
+where = ["src"]

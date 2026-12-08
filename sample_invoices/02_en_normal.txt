@@ -1,0 +1,9 @@
+Invoice
+Invoice No.: INV-2026-0042
+Invoice Date: Dec 1, 2026
+Vendor: Acme Cloud Services Inc.
+Tax ID: 47-1234567
+Currency: USD
+Subtotal: $1,000.00
+Tax: $80.00
+Total: $1,080.00
