@@ -1,5 +1,7 @@
 # invoice-automation-kit
 
+[![Tests](https://github.com/xx6708603-sys/invoice-automation-kit/actions/workflows/tests.yml/badge.svg)](https://github.com/xx6708603-sys/invoice-automation-kit/actions/workflows/tests.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-green) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+
 Batch-parse invoice texts into clean, validated expense data — with zero
 third-party dependencies. Point it at a folder of invoice `.txt`, `.md` or
 `.csv` files and get back an Excel-ready CSV, a monthly summary, and a
