@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>invoice-automation-kit — zero-dependency invoice automation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>invoice-automation-kit</h1>
+<nav>
+<a href="index.html">Home</a> |
+<a href="api.html">API reference</a> |
+<a href="examples.html">Examples</a> |
+<a href="faq.html">FAQ</a> |
+<a href="https://github.com/shaodi2026/invoice-automation-kit">GitHub</a>
+</nav></header>
+<main>
+<p><strong>Turn a folder of mixed Chinese/English invoice texts into reconciled,
+deduplicated, base-currency books — one command, zero dependencies.</strong>
+Python 3.11+ standard library only; money math is <code>Decimal</code>-exact.</p>
+
+<h2>Quick start (3 steps)</h2>
+<h3>Step 1 — install</h3>
+<pre><code>pip install invoice-automation-kit</code></pre>
+<p>The PyPI release is being prepared; until it lands, install from a local
+build of the repository:</p>
+<pre><code>git clone https://github.com/shaodi2026/invoice-automation-kit.git
+cd invoice-automation-kit
+pip install .</code></pre>
+
+<h3>Step 2 — process a folder of invoices</h3>
+<pre><code>python -m invoice_automation_kit process sample_invoices --out out --today 2026-12-09</code></pre>
+<p>This writes <code>invoices.csv</code>, <code>monthly_summary.csv</code>, and
+<code>processing_log.jsonl</code> into <code>out/</code>. Input can be
+<code>.txt</code>, <code>.md</code>, or <code>.csv</code> files — including
+text extracted from PDFs (<code>pdftotext -layout invoice.pdf invoice.txt</code>).</p>
+
+<h3>Step 3 — turn on the v2 stages</h3>
+<pre><code>python -m invoice_automation_kit process sample_invoices --out out --today 2026-12-09 \
+  --rates examples/rates.json --ledger examples/ledger.csv --dedup-report --excel-csv</code></pre>
+<p>Now the run also normalizes amounts to your base currency, writes a
+SHA-256 duplicate report, reconciles against your ledger CSV (every
+difference located to a row), and produces a strict Excel-dialect CSV that
+opens in Excel with no mojibake.</p>
+
+<h2>What it does</h2>
+<table>
+<tr><th>Area</th><th>Capability</th></tr>
+<tr><td>Extraction</td><td>Invoice number, date, vendor, tax ID, currency, subtotal, tax, total from Chinese + English label variants; Chinese uppercase amounts （壹万贰仟元整 → 12000)</td></tr>
+<tr><td>Validation</td><td>Stable anomaly codes: missing fields, tax &gt; total, amount mismatch, future/expired dates, duplicates</td></tr>
+<tr><td>Multi-currency</td><td>Configurable rate table, cross rates via base currency, missing rate is an error — never a silent 1.0</td></tr>
+<tr><td>Deduplication</td><td>SHA-256 fingerprints, exact-duplicate groups, near-duplicate pairs reported for review</td></tr>
+<tr><td>Reconciliation</td><td>Vendor/month/currency roll-ups, tax summary, ledger diffing with exact deltas and line numbers</td></tr>
+<tr><td>Excel CSV</td><td>UTF-8 BOM, RFC 4180 quoting, CRLF, spreadsheet formula-injection guard</td></tr>
+</table>
+
+<h2>Performance</h2>
+<p>Measured locally (Python 3.12.3, development machine): the full in-memory
+pipeline processes 10,000 synthetic invoices in <strong>5.075 s</strong>
+(≈1,970 invoices/s). Reproduce with <code>python3 benchmarks/bench.py</code>.
+See the <a href="examples.html">examples</a> for runnable code and the
+<a href="api.html">API reference</a> for the library surface.</p>
+
+<h2>Documentation</h2>
+<ul>
+<li><a href="api.html">API reference</a> — every public function, signature, and summary</li>
+<li><a href="examples.html">Examples</a> — six runnable scenarios with verified output</li>
+<li><a href="faq.html">FAQ</a> — PDFs, rates, duplicates, reconciliation, Excel dialect</li>
+</ul>
+</main>
+<footer>invoice-automation-kit · MIT license · zero dependencies · Python 3.11+</footer>
+</body>
+</html>

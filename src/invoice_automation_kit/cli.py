@@ -39,6 +39,42 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Invoices older than this many days are flagged EXPIRED_DATE (default 1825).",
     )
+    proc.add_argument(
+        "--rates",
+        default=None,
+        help="Path to a rates JSON file; enables base-currency normalization (v2).",
+    )
+    proc.add_argument(
+        "--base-currency",
+        default=None,
+        help="Base currency for normalization (default CNY with built-in rates).",
+    )
+    proc.add_argument(
+        "--ledger",
+        default=None,
+        help="Path to a ledger CSV to reconcile against (v2); implies reconciliation output.",
+    )
+    proc.add_argument(
+        "--dedup-report",
+        action="store_true",
+        help="Also write dedup_report.csv/.json with exact + near duplicates (v2).",
+    )
+    proc.add_argument(
+        "--near-window-days",
+        type=int,
+        default=3,
+        help="Near-duplicate date window in days (default 3).",
+    )
+    proc.add_argument(
+        "--reconcile",
+        action="store_true",
+        help="Also write reconciliation summary, anomalies and ledger diff CSVs (v2).",
+    )
+    proc.add_argument(
+        "--excel-csv",
+        action="store_true",
+        help="Also write invoices_excel.csv in the strict Excel dialect (v2).",
+    )
     return parser
 
 
@@ -63,19 +99,62 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         kwargs = {}
         if args.max_age_days is not None:
             kwargs["max_age_days"] = args.max_age_days
+        if args.rates:
+            kwargs["rates"] = args.rates
+        if args.base_currency:
+            kwargs["base_currency"] = args.base_currency
+        if args.ledger:
+            kwargs["ledger_path"] = args.ledger
+        kwargs["dedup_report"] = args.dedup_report
+        kwargs["near_window_days"] = args.near_window_days
+        kwargs["reconciliation"] = args.reconcile
+        kwargs["excel_csv"] = args.excel_csv
 
-        result = process_directory(
-            input_dir,
-            args.out,
-            today=today,
-            recursive=args.recursive,
-            **kwargs,
-        )
+        try:
+            result = process_directory(
+                input_dir,
+                args.out,
+                today=today,
+                recursive=args.recursive,
+                **kwargs,
+            )
+        except Exception as exc:
+            print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 2
         print(format_summary_text(result))
+        if result.base_currency:
+            from decimal import Decimal
+
+            base_total = sum(
+                (inv.total_base for inv in result.invoices
+                 if inv.total_base is not None and not inv.is_duplicate),
+                Decimal("0"),
+            )
+            print(f"Grand total in {result.base_currency} (duplicates excluded): "
+                  f"{base_total:.2f}")
+        if result.dedup_report is not None:
+            from .dedup import format_dedup_report
+
+            print("")
+            print(format_dedup_report(result.dedup_report, result.invoices))
+        if result.reconciliation is not None:
+            from .reconcile import format_reconciliation
+
+            print("")
+            print(format_reconciliation(result.reconciliation))
         print("")
         print(f"Wrote: {Path(args.out) / 'invoices.csv'}")
         print(f"Wrote: {Path(args.out) / 'monthly_summary.csv'}")
         print(f"Wrote: {Path(args.out) / 'processing_log.jsonl'}")
+        if result.dedup_report is not None:
+            print(f"Wrote: {Path(args.out) / 'dedup_report.csv'}")
+            print(f"Wrote: {Path(args.out) / 'dedup_report.json'}")
+        if result.reconciliation is not None:
+            print(f"Wrote: {Path(args.out) / 'reconciliation_summary.csv'}")
+            print(f"Wrote: {Path(args.out) / 'anomalies.csv'}")
+            print(f"Wrote: {Path(args.out) / 'ledger_diffs.csv'}")
+        if args.excel_csv:
+            print(f"Wrote: {Path(args.out) / 'invoices_excel.csv'}")
         return 0
 
     parser.print_help()

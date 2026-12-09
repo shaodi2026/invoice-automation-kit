@@ -128,11 +128,32 @@ def process_directory(
     today: Optional[date] = None,
     recursive: bool = False,
     max_age_days: int = DEFAULT_MAX_AGE_DAYS,
+    rates=None,
+    base_currency: Optional[str] = None,
+    ledger_path: Optional[str | Path] = None,
+    dedup_report: bool = False,
+    near_window_days: int = 3,
+    excel_csv: bool = False,
+    reconciliation: bool = False,
 ) -> ProcessResult:
     """Parse, validate and export every invoice text in a directory.
 
     Writes ``invoices.csv``, ``monthly_summary.csv`` and
     ``processing_log.jsonl`` into *out_dir* and returns the result.
+
+    v2 options (all off by default, so v1 behavior is unchanged):
+
+    - ``rates`` / ``base_currency``: a :class:`RateTable` (or a path to
+      a rates JSON file) used to normalize amounts to the base
+      currency. A missing rate raises ``MissingRateError``.
+    - ``dedup_report``: also write ``dedup_report.csv`` /
+      ``dedup_report.json`` (exact + near duplicates).
+    - ``reconciliation`` or ``ledger_path``: also write
+      ``reconciliation_summary.csv``, ``anomalies.csv`` and
+      ``ledger_diffs.csv``.
+    - ``excel_csv``: also write ``invoices_excel.csv`` in the strict
+      Excel dialect (BOM, CRLF, formula guard, base columns when
+      rates are active).
     """
     in_path = Path(input_dir)
     out_path = Path(out_dir)
@@ -161,6 +182,51 @@ def process_directory(
                 issues_by_file[inv.source_file].append(issue)
     for entry in result.log_entries:
         entry.issues = issues_by_file.get(entry.file, [])
+
+    # --- v2 pipeline stages (opt-in; v1 outputs above are untouched) ---
+    table = None
+    if rates is not None or base_currency is not None:
+        from .currency import RateTable, load_rates, normalize_batch
+
+        if rates is None:
+            table = RateTable.default()
+            if base_currency and base_currency.upper() != table.base:
+                raise ValueError(
+                    "base_currency without rates only supports the default "
+                    f"base {table.base!r}; pass a rates table/file for {base_currency!r}"
+                )
+        elif isinstance(rates, (str, Path)):
+            table = load_rates(rates)
+        else:
+            table = rates
+        normalize_batch(result.invoices, table, strict=True)
+        result.base_currency = table.base
+
+    if dedup_report:
+        from .dedup import find_duplicates, write_dedup_report_csv, write_dedup_report_json
+
+        report = find_duplicates(result.invoices, near_window_days=near_window_days)
+        result.dedup_report = report
+        write_dedup_report_csv(report, result.invoices, out_path / "dedup_report.csv")
+        write_dedup_report_json(report, result.invoices, out_path / "dedup_report.json")
+
+    if reconciliation or ledger_path is not None:
+        from .reconcile import build_reconciliation, write_reconciliation_csvs
+
+        recon = build_reconciliation(
+            result.invoices, ledger_path=ledger_path, table=table
+        )
+        result.reconciliation = recon
+        write_reconciliation_csvs(recon, out_path)
+
+    if excel_csv:
+        from .excel_csv import write_excel_csv
+
+        write_excel_csv(
+            result.invoices,
+            out_path / "invoices_excel.csv",
+            include_base=table is not None,
+        )
 
     write_csv(result.invoices, out_path / "invoices.csv")
     write_monthly_summary_csv(result.invoices, out_path / "monthly_summary.csv")

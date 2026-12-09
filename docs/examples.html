@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples — invoice-automation-kit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>invoice-automation-kit</h1><nav>
+<a href="index.html">Home</a> |
+<a href="api.html">API reference</a> |
+<a href="examples.html">Examples</a> |
+<a href="faq.html">FAQ</a> |
+<a href="https://github.com/shaodi2026/invoice-automation-kit">GitHub</a>
+</nav></header>
+<main>
+<h2>Examples</h2>
+<p>Each example is a runnable file in <code>examples/</code>. The output shown was captured by actually running the file when this page was generated; generation fails if any example errors.</p>
+<h3 id="ex01_parse_one">1. Parse one Chinese invoice</h3>
+<p>Run it: <code>python3 examples/ex01_parse_one.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 1: parse one Chinese invoice text and validate it.&quot;&quot;&quot;
+from datetime import date
+
+from invoice_automation_kit import parse_text, validate_invoice
+
+TEXT = &quot;&quot;&quot;发票号码：044001900111
+开票日期：2026年11月15日
+销售方名称：杭州云帆科技有限公司
+纳税人识别号：91330106MA2KX12345
+币种：CNY
+不含税金额：10,000.00
+税额：600.00
+价税合计：10,600.00
+&quot;&quot;&quot;
+
+invoice = parse_text(TEXT, source_file=&quot;demo_cn.txt&quot;)
+print(f&quot;invoice_number: {invoice.invoice_number}&quot;)
+print(f&quot;issue_date:     {invoice.issue_date}&quot;)
+print(f&quot;vendor:         {invoice.vendor}&quot;)
+print(f&quot;tax_id:         {invoice.tax_id}&quot;)
+print(f&quot;currency:       {invoice.currency}&quot;)
+print(f&quot;subtotal:       {invoice.subtotal}&quot;)
+print(f&quot;tax_amount:     {invoice.tax_amount}&quot;)
+print(f&quot;total:          {invoice.total}&quot;)
+print(f&quot;issues:         {validate_invoice(invoice, today=date(2026, 12, 9))}&quot;)
+print(f&quot;fingerprint:    {invoice.fingerprint_hash()[:16]}...&quot;)
+</code></pre>
+<h4>Output (verified by running)</h4><pre>invoice_number: 044001900111
+issue_date:     2026-11-15
+vendor:         杭州云帆科技有限公司
+tax_id:         91330106MA2KX12345
+currency:       CNY
+subtotal:       10000.00
+tax_amount:     600.00
+total:          10600.00
+issues:         []
+fingerprint:    97bdf0ee2ba1ba5e...
+</pre>
+<h3 id="ex02_batch_process">2. Batch-process a folder (full v2 pipeline)</h3>
+<p>Run it: <code>python3 examples/ex02_batch_process.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 2: batch-process the bundled sample_invoices folder.&quot;&quot;&quot;
+import tempfile
+from datetime import date
+from pathlib import Path
+
+from invoice_automation_kit import process_directory
+
+REPO = Path(__file__).resolve().parent.parent
+
+with tempfile.TemporaryDirectory() as tmp:
+    out = Path(tmp) / &quot;out&quot;
+    result = process_directory(
+        REPO / &quot;sample_invoices&quot;, out, today=date(2026, 12, 9),
+        rates=REPO / &quot;examples&quot; / &quot;rates.json&quot;,
+        ledger_path=REPO / &quot;examples&quot; / &quot;ledger.csv&quot;,
+        dedup_report=True, excel_csv=True,
+    )
+    print(f&quot;files processed: {len(result.log_entries)}&quot;)
+    print(f&quot;invoices found:  {result.total_count}&quot;)
+    print(f&quot;grand total:     {result.grand_total}&quot;)
+    print(f&quot;grand tax:       {result.grand_tax}&quot;)
+    print(f&quot;anomalies:       {result.anomaly_count}&quot;)
+    print(f&quot;duplicates:      {result.duplicate_count}&quot;)
+    print(f&quot;base currency:   {result.base_currency}&quot;)
+    print(f&quot;ledger matched:  {result.reconciliation.matched_count}&quot;)
+    print(&quot;outputs written:&quot;)
+    for name in sorted(p.name for p in out.iterdir()):
+        print(f&quot;  {name}&quot;)
+</code></pre>
+<h4>Output (verified by running)</h4><pre>files processed: 8
+invoices found:  9
+grand total:     35386.00
+grand tax:       1396.00
+anomalies:       3
+duplicates:      1
+base currency:   CNY
+ledger matched:  4
+outputs written:
+  anomalies.csv
+  dedup_report.csv
+  dedup_report.json
+  invoices.csv
+  invoices_excel.csv
+  ledger_diffs.csv
+  monthly_summary.csv
+  processing_log.jsonl
+  reconciliation_summary.csv
+</pre>
+<h3 id="ex03_multi_currency">3. Multi-currency normalization to CNY</h3>
+<p>Run it: <code>python3 examples/ex03_multi_currency.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 3: normalize USD/EUR/JPY invoices to CNY with a rate table.&quot;&quot;&quot;
+from decimal import Decimal
+
+from invoice_automation_kit import (
+    MissingRateError, RateTable, grand_total_base, normalize_batch, parse_text,
+)
+
+table = RateTable.from_dict(
+    {&quot;base&quot;: &quot;CNY&quot;, &quot;rates&quot;: {&quot;USD&quot;: &quot;7.20&quot;, &quot;EUR&quot;: &quot;7.80&quot;, &quot;JPY&quot;: &quot;0.048&quot;}}
+)
+
+texts = [
+    &quot;Invoice No.: A-1\nIssue Date: 2026-11-02\nVendor: Acme\nTax ID: US1\n&quot;
+    &quot;Currency: USD\nSubtotal: 1,000.00\nTax: 80.00\nTotal: 1,080.00\n&quot;,
+    &quot;Invoice No.: A-2\nIssue Date: 2026-11-03\nVendor: Berlin GmbH\nTax ID: DE2\n&quot;
+    &quot;Currency: EUR\nSubtotal: 500.00\nTax: 95.00\nTotal: 595.00\n&quot;,
+    &quot;Invoice No.: A-3\nIssue Date: 2026-11-04\nVendor: Tokyo KK\nTax ID: JP3\n&quot;
+    &quot;Currency: JPY\nSubtotal: 100,000\nTax: 10,000\nTotal: 110,000\n&quot;,
+]
+invoices = [parse_text(t) for t in texts]
+normalize_batch(invoices, table)
+for inv in invoices:
+    print(f&quot;{inv.invoice_number}: {inv.total} {inv.currency} -&gt; &quot;
+          f&quot;{inv.total_base} CNY (rate {inv.exchange_rate})&quot;)
+print(f&quot;grand total CNY: {grand_total_base(invoices)}&quot;)
+
+print(f&quot;cross rate EUR-&gt;USD: {table.convert(Decimal(&#x27;100&#x27;), &#x27;EUR&#x27;, &#x27;USD&#x27;)}&quot;)
+
+try:
+    table.convert(Decimal(&quot;10&quot;), &quot;CHF&quot;, &quot;CNY&quot;)
+except MissingRateError as exc:
+    print(f&quot;missing rate is an error, never a guess: {exc}&quot;)
+</code></pre>
+<h4>Output (verified by running)</h4><pre>A-1: 1080.00 USD -&gt; 7776.00 CNY (rate 7.20)
+A-2: 595.00 EUR -&gt; 4641.00 CNY (rate 7.80)
+A-3: 110000 JPY -&gt; 5280.00 CNY (rate 0.048)
+grand total CNY: 17697.00
+cross rate EUR-&gt;USD: 108.33
+missing rate is an error, never a guess: no exchange rate for &#x27;CHF&#x27; against base &#x27;CNY&#x27;; known currencies: CNY, EUR, JPY, USD
+</pre>
+<h3 id="ex04_dedup">4. SHA-256 duplicate fingerprints</h3>
+<p>Run it: <code>python3 examples/ex04_dedup.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 4: SHA-256 fingerprints — exact duplicates and near duplicates.&quot;&quot;&quot;
+from invoice_automation_kit import find_duplicates, format_dedup_report, parse_text
+
+BASE = &quot;&quot;&quot;发票号码：{num}
+开票日期：{day}
+销售方名称：杭州云帆科技有限公司
+纳税人识别号：91330106MA2KX12345
+币种：CNY
+价税合计：10,600.00
+&quot;&quot;&quot;
+
+invoices = [
+    parse_text(BASE.format(num=&quot;044001900111&quot;, day=&quot;2026年11月15日&quot;), source_file=&quot;a.txt&quot;),
+    parse_text(BASE.format(num=&quot;044001900111&quot;, day=&quot;2026年11月15日&quot;), source_file=&quot;b.txt&quot;),
+    parse_text(BASE.format(num=&quot;044001900118&quot;, day=&quot;2026年11月16日&quot;), source_file=&quot;c.txt&quot;),
+    parse_text(BASE.format(num=&quot;044001900999&quot;, day=&quot;2026年12月01日&quot;), source_file=&quot;d.txt&quot;),
+]
+
+report = find_duplicates(invoices, near_window_days=3)
+print(format_dedup_report(report, invoices))
+print(f&quot;exact duplicate count: {report.exact_duplicate_count}&quot;)
+print(f&quot;near-duplicate pairs:  {len(report.near_pairs)}&quot;)
+</code></pre>
+<h4>Output (verified by running)</h4><pre>Duplicate scan: 4 invoice(s), 1 exact duplicate(s) in 1 group(s), 2 near-duplicate pair(s) (window 3 day(s)).
+  EXACT 97bdf0ee2ba1... canonical 044001900111 [a.txt]
+        duplicate 044001900111 [b.txt]
+  NEAR  044001900111 [a.txt] ~ 044001900118 [c.txt] (same seller, same total, different invoice number, dates 1 day(s) apart; total 10600.00 CNY)
+  NEAR  044001900111 [b.txt] ~ 044001900118 [c.txt] (same seller, same total, different invoice number, dates 1 day(s) apart; total 10600.00 CNY)
+exact duplicate count: 1
+near-duplicate pairs:  2
+</pre>
+<h3 id="ex05_reconcile">5. Reconcile against a ledger CSV</h3>
+<p>Run it: <code>python3 examples/ex05_reconcile.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 5: reconcile a batch against a ledger CSV, diff located to the row.&quot;&quot;&quot;
+import tempfile
+from pathlib import Path
+
+from invoice_automation_kit import build_reconciliation, format_reconciliation, parse_text
+
+TEXTS = {
+    &quot;inv1.txt&quot;: &quot;Invoice No.: INV-1\nIssue Date: 2026-11-02\nVendor: Beta Studio\n&quot;
+                &quot;Tax ID: US123\nCurrency: USD\nSubtotal: 500.00\nTax: 40.00\nTotal: 540.00\n&quot;,
+    &quot;inv2.txt&quot;: &quot;Invoice No.: INV-2\nIssue Date: 2026-11-20\nVendor: Beta Studio\n&quot;
+                &quot;Tax ID: US123\nCurrency: USD\nSubtotal: 200.00\nTax: 16.00\nTotal: 216.00\n&quot;,
+    &quot;inv3.txt&quot;: &quot;Invoice No.: INV-3\nIssue Date: 2026-11-21\nVendor: Acme\n&quot;
+                &quot;Tax ID: US9\nCurrency: USD\nSubtotal: 100.00\nTax: 8.00\nTotal: 108.00\n&quot;,
+}
+LEDGER = &quot;&quot;&quot;invoice_number,total,currency
+INV-1,540.00,USD
+INV-2,216.50,USD
+INV-GHOST,999.00,USD
+&quot;&quot;&quot;
+
+invoices = [parse_text(text, source_file=name) for name, text in TEXTS.items()]
+with tempfile.TemporaryDirectory() as tmp:
+    ledger = Path(tmp) / &quot;ledger.csv&quot;
+    ledger.write_text(LEDGER, encoding=&quot;utf-8&quot;)
+    report = build_reconciliation(invoices, ledger_path=ledger)
+
+print(format_reconciliation(report))
+</code></pre>
+<h4>Output (verified by running)</h4><pre>Reconciliation: 3 invoice(s), 0 duplicate(s), 0 with anomalies.
+Tax roll-up: subtotal 800.00, tax 64.00, total 864.00, effective rate 8.00%.
+By vendor:
+  Acme: 1 invoice(s), total 108.00, tax 8.00
+  Beta Studio: 2 invoice(s), total 756.00, tax 56.00
+By month:
+  2026-11: 3 invoice(s), total 864.00, tax 64.00
+By currency:
+  USD: 3 invoice(s), total 864.00
+Ledger: 1 matched, 1 amount mismatch(es) (delta -0.50), 1 missing in ledger, 1 missing in invoices.
+  amount_mismatch: INV-2 at ledger line 3 (invoice 216.00, ledger 216.50, delta -0.50)
+  missing_in_ledger: INV-3 at inv3.txt (invoice 108.00, ledger -, delta -)
+  missing_in_invoices: INV-GHOST at ledger line 4 (invoice -, ledger 999.00, delta -)
+</pre>
+<h3 id="ex06_excel_csv">6. Excel-dialect CSV export</h3>
+<p>Run it: <code>python3 examples/ex06_excel_csv.py</code></p>
+<h4>Code</h4><pre><code>&quot;&quot;&quot;Example 6: Excel-dialect CSV — BOM, CRLF, RFC 4180 quoting, formula guard.&quot;&quot;&quot;
+import tempfile
+from pathlib import Path
+
+from invoice_automation_kit import check_excel_dialect, parse_text, write_excel_csv
+
+invoices = [
+    parse_text(
+        &quot;发票号码：044001900111\n开票日期：2026年11月15日\n&quot;
+        &quot;销售方名称：杭州云帆科技有限公司\n纳税人识别号：91330106MA2KX12345\n&quot;
+        &quot;币种：CNY\n价税合计：10,600.00\n&quot;, source_file=&quot;cn.txt&quot;),
+    parse_text(
+        &quot;Invoice No.: INV-9\nIssue Date: 2026-11-02\nVendor: =HYPERLINK(evil)\n&quot;
+        &quot;Tax ID: US9\nCurrency: USD\nTotal: 108.00\n&quot;, source_file=&quot;en.txt&quot;),
+]
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = write_excel_csv(invoices, Path(tmp) / &quot;invoices_excel.csv&quot;)
+    check = check_excel_dialect(path)
+    preview = path.read_bytes().decode(&quot;utf-8-sig&quot;)
+
+print(f&quot;BOM: {check[&#x27;bom&#x27;]}  CRLF: {check[&#x27;crlf&#x27;]}  &quot;
+      f&quot;parseable: {check[&#x27;parseable&#x27;]}  rows: {check[&#x27;rows&#x27;]}&quot;)
+print(&quot;--- decoded preview ---&quot;)
+print(preview, end=&quot;&quot;)
+</code></pre>
+<h4>Output (verified by running)</h4><pre>BOM: True  CRLF: True  parseable: True  rows: 2
+--- decoded preview ---
+invoice_number,issue_date,vendor,tax_id,currency,subtotal,tax_amount,total,source_file,is_duplicate,issues
+044001900111,2026-11-15,杭州云帆科技有限公司,91330106MA2KX12345,CNY,,,10600.00,cn.txt,no,
+INV-9,2026-11-02,&#x27;=HYPERLINK(evil),US9,USD,,,108.00,en.txt,no,
+</pre>
+</main>
+<footer>invoice-automation-kit 2.0.1 · MIT license · zero dependencies · Python 3.11+</footer>
+</body>
+</html>

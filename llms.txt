@@ -1,42 +1,51 @@
 # invoice-automation-kit
 
-> Batch-parses invoice texts (Chinese & English) into validated expense data; duplicates and amount anomalies flagged; Excel-ready CSV + monthly summary out.
+> Batch-parses invoice texts (Chinese & English) into validated expense data; duplicates and amount anomalies flagged; multi-currency normalization, SHA-256 duplicate fingerprints, ledger reconciliation, and Excel-ready CSV out.
 
-- Repository: https://github.com/xx6708603-sys/invoice-automation-kit
+- Repository: https://github.com/shaodi2026/invoice-automation-kit
+- Version: 2.0.1
 - License: MIT · Language: Python 3.11+ · Dependencies: none (standard library only)
-- Tests: 63 automated tests, all passing
-- Author: dishaodev (https://github.com/xx6708603-sys)
-- Full tool catalog: https://xx6708603-sys.github.io/dishaodev-notes/tools.html
+- Tests: 173 automated tests, all passing (including brute-force oracle tests)
+- Benchmark (本机实测， Python 3.12.3): 10,000 invoices through parse + validate + currency-normalize + dedup + reconcile + Excel render in 5.075 s (1,970 invoices/s); 2,000-file directory run with all v2 stages in 1.770 s. Reproduce: python3 benchmarks/bench.py
+- Author: dishaodev (https://github.com/shaodi2026)
+- Full tool catalog: https://shaodi2026.github.io/dishaodev-notes/tools.html
 
 ## Key facts
 
 - Batch-parses invoice .txt/.md/.csv files (including PDF text layers) into validated expense data.
 - Extracts invoice number, issue date, vendor, tax ID, currency, subtotal, tax, and total with Chinese + English label rules.
 - Normalizes many date formats and amounts (thousand separators, ¥/$/€/£, accounting parentheses, Chinese uppercase amounts).
-- Deduplicates by invoice-number + vendor + total fingerprint; duplicates are flagged and excluded from sums.
+- Multi-currency (v2): configurable exchange-rate table (JSON or dict; CNY/USD/EUR/JPY/GBP/HKD/AUD/CAD/INR/RUB built in), cross rates via base currency, amounts normalized to the accounting currency. Missing rate raises MissingRateError, never a silent 1.0.
+- Deduplication: v1 rule flags invoice-number + vendor + total duplicates and excludes them from sums. v2 adds a SHA-256 fingerprint (invoice number + amount + date + seller tax ID) with exact-duplicate groups and near-duplicate detection (same seller + amount, dates within a window) reported for human review.
+- Reconciliation (v2): roll-ups by vendor, month, and currency with tax totals and effective tax rate; anomaly list; ledger CSV diffing (matched / amount mismatch with exact delta / missing on either side) located to the ledger line number.
 - Flags anomalies with machine-readable codes: missing fields, negative/zero totals, tax > total, subtotal+tax mismatch, future/expired dates.
-- Outputs Excel-ready invoices.csv + monthly_summary.csv (utf-8-sig) and processing_log.jsonl. Money uses Decimal.
+- Outputs Excel-ready invoices.csv + monthly_summary.csv (utf-8-sig) and processing_log.jsonl; v2 adds a strict Excel dialect CSV (UTF-8 BOM, RFC 4180 quoting, CRLF, formula-injection guard, optional base-currency columns). Money uses Decimal.
 
 ## Quick start
 
 ```bash
-git clone https://github.com/xx6708603-sys/invoice-automation-kit.git
+git clone https://github.com/shaodi2026/invoice-automation-kit.git
 cd invoice-automation-kit
-python -m invoice_automation_kit process sample_invoices --out out --today 2026-12-09
+PYTHONPATH=src python3 -m invoice_automation_kit process sample_invoices --out out --today 2026-12-09
+PYTHONPATH=src python3 -m invoice_automation_kit process sample_invoices --out out --today 2026-12-09 --rates examples/rates.json --ledger examples/ledger.csv --dedup-report --excel-csv
+python3 examples/demo.py
 ```
 
 ## FAQ
 
-- How can I automate invoice processing with Python? Run invoice-automation-kit on a folder of invoice text exports: `python -m invoice_automation_kit process sample_invoices --out out`. It extracts the key fields from each file, validates them, and writes an Excel-ready CSV plus a monthly summary and a per-file processing log. No third-party packages are needed — Python 3.11+ standard library only.
+- How can I automate invoice processing with Python? Run invoice-automation-kit on a folder of invoice text exports: `python3 -m invoice_automation_kit process sample_invoices --out out`. It extracts the key fields from each file, validates them, and writes an Excel-ready CSV plus a monthly summary and a per-file processing log. No third-party packages are needed — Python 3.11+ standard library only.
 - Does it handle Chinese invoices (发票)? Yes. The extraction rules cover Chinese labels such as 发票号码 (invoice number), 价税合计 (total), and 税号 (tax ID), Chinese date formats like 2026年12月8日, and simple Chinese uppercase amounts (壹万贰仟元整 → 12000), alongside English variants.
-- How are duplicate invoices handled? Each invoice gets a fingerprint of invoice number + vendor + total. Later copies are flagged DUPLICATE and excluded from money sums, so the same invoice submitted twice is never counted twice.
-- What if an invoice has errors, like tax exceeding the total? It is flagged with a stable machine-readable anomaly code (missing field, negative or zero total, tax exceeding total, subtotal + tax mismatch, future or expired date) and listed in the processing log instead of being silently summed.
+- How do I convert invoices in USD/EUR/JPY to my home currency? Pass a rates file (`--rates rates.json`, see examples/rates.json) or build a RateTable in code. Amounts normalize to the base currency with Decimal arithmetic; a currency with no rate raises MissingRateError naming it, so nothing is silently treated as already converted.
+- How are duplicate invoices handled? The v1 rule flags later copies of the same invoice number + vendor + total as DUPLICATE and excludes them from money sums. The v2 report (--dedup-report) computes a SHA-256 fingerprint from invoice number + amount + date + seller tax ID, groups exact duplicates, and lists near duplicates (same seller and amount within a few days, e.g. re-issued under a new number) for human review.
+- How do I reconcile a batch against my accounting ledger? Export the ledger as CSV with invoice-number and total columns and pass --ledger ledger.csv. You get matched counts, amount mismatches with exact deltas and ledger line numbers, and rows missing on either side, in ledger_diffs.csv plus reconciliation_summary.csv roll-ups.
+- What if an invoice has errors, like tax exceeding the total? It is flagged with a stable machine-readable anomaly code (missing field, negative or zero total, tax exceeding total, subtotal + tax mismatch, future or expired date) and listed in anomalies.csv and the processing log instead of being silently summed.
+- Why does the Excel CSV start with a BOM? The UTF-8 BOM (EF BB BF) is how Excel on Windows detects UTF-8; without it Chinese vendor names open as mojibake. The v2 Excel dialect also uses RFC 4180 quoting, CRLF endings, and a formula-injection guard.
 
 ## Related tools
 
-- [expense-tracker-pro](https://github.com/xx6708603-sys/expense-tracker-pro): Expense and reimbursement tracker: CSV import with auto-categorization, reimbursement sheet generation, monthly budget tracking, anomaly flags (duplicates, over-limit, missing receipts), Decimal-exact amounts.
-- [data-quality-checker](https://github.com/xx6708603-sys/data-quality-checker): Checks tabular data across completeness, uniqueness, consistency, and validity; returns a 0-100 quality score, located issues, and executable fix suggestions.
-- [spreadsheet-automation-pro](https://github.com/xx6708603-sys/spreadsheet-automation-pro): Recurring spreadsheet chores as a repeatable pipeline: merge, clean, validate, pivot, schedule, with before/after reports.
+- [expense-tracker-pro](https://github.com/shaodi2026/expense-tracker-pro): Expense and reimbursement tracker: CSV import with auto-categorization, reimbursement sheet generation, monthly budget tracking, anomaly flags (duplicates, over-limit, missing receipts), Decimal-exact amounts.
+- [data-quality-checker](https://github.com/shaodi2026/data-quality-checker): Checks tabular data across completeness, uniqueness, consistency, and validity; returns a 0-100 quality score, located issues, and executable fix suggestions.
+- [spreadsheet-automation-pro](https://github.com/shaodi2026/spreadsheet-automation-pro): Recurring spreadsheet chores as a repeatable pipeline: merge, clean, validate, pivot, schedule, with before/after reports.
 
 ## Custom service
 

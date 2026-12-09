@@ -1,21 +1,32 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "invoice-automation-kit"
-version = "0.1.0"
-description = "Zero-dependency batch invoice text parser: field extraction, deduplication, anomaly flags, Excel-compatible CSV and monthly summaries."
+version = "2.0.1"
+description = "Zero-dependency invoice automation: parse Chinese/English invoice text, deduplicate with SHA-256 fingerprints, normalize multi-currency amounts, reconcile against a ledger, export Excel-ready CSV."
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "invoice-automation-kit contributors" }]
-keywords = ["invoice", "expenses", "csv", "automation", "bookkeeping"]
+keywords = [
+    "invoice", "invoices", "fapiao", "bookkeeping", "reconciliation",
+    "deduplication", "multi-currency", "csv", "excel", "automation",
+    "expense", "accounting",
+]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Office/Business :: Financial :: Accounting",
+    "Topic :: Text Processing",
+    "Typing :: Typed",
 ]
 dependencies = []
 
@@ -23,7 +34,14 @@ dependencies = []
 invoice-automation-kit = "invoice_automation_kit.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/"
+Homepage = "https://github.com/shaodi2026/invoice-automation-kit"
+Documentation = "https://shaodi2026.github.io/invoice-automation-kit/"
+Repository = "https://github.com/shaodi2026/invoice-automation-kit"
+Changelog = "https://github.com/shaodi2026/invoice-automation-kit/blob/main/CHANGELOG.md"
+Issues = "https://github.com/shaodi2026/invoice-automation-kit/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+invoice_automation_kit = ["py.typed"]

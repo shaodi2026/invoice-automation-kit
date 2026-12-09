@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ — invoice-automation-kit</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>invoice-automation-kit</h1>
+<nav>
+<a href="index.html">Home</a> |
+<a href="api.html">API reference</a> |
+<a href="examples.html">Examples</a> |
+<a href="faq.html">FAQ</a> |
+<a href="https://github.com/shaodi2026/invoice-automation-kit">GitHub</a>
+</nav></header>
+<main>
+<h2>FAQ</h2>
+
+<h3 id="install">How do I install it?</h3>
+<p><code>pip install invoice-automation-kit</code> once the PyPI release lands;
+until then, clone the repository and run <code>pip install .</code> (or use it
+in place with <code>PYTHONPATH=src</code>). There are no runtime dependencies
+to install either way — Python 3.11+ standard library only.</p>
+
+<h3 id="pdf">Does it read PDFs directly?</h3>
+<p>It parses text-layer content and ships no PDF engine by design. Extract the
+text first — <code>pdftotext -layout invoice.pdf invoice.txt</code> — then
+process the <code>.txt</code> files. Scanned invoices need OCR upstream
+(e.g. Tesseract); the extraction, validation, dedup, and reconciliation
+stages all work the same on OCR text.</p>
+
+<h3 id="chinese">Does it handle Chinese invoices （发票）?</h3>
+<p>Yes. Labels such as 发票号码， 价税合计， and 税号， Chinese dates like
+2026年12月8日， and simple Chinese uppercase amounts （壹万贰仟元整 → 12000)
+are covered alongside the English variants. See
+<a href="examples.html#ex01_parse_one">example 1</a>.</p>
+
+<h3 id="currency">How do I convert USD/EUR/JPY invoices to my home currency?</h3>
+<p>Pass a rates file (<code>--rates rates.json</code>) or build a
+<code>RateTable</code> in code — see
+<a href="examples.html#ex03_multi_currency">example 3</a> and the
+<a href="api.html#RateTable">RateTable API</a>. Rates mean "1 unit = X units of
+base"; cross rates are derived through the base. A currency with no rate
+raises <code>MissingRateError</code> naming it — amounts are never silently
+treated as already converted. Built-in rates are an illustrative snapshot;
+load your accounting source's table for real books.</p>
+
+<h3 id="duplicates">How are duplicate invoices handled?</h3>
+<p>Two layers. The v1 rule flags later copies of the same invoice number +
+vendor + total as <code>DUPLICATE</code> and excludes them from money sums.
+The v2 report (<code>--dedup-report</code>) computes a SHA-256 fingerprint
+from invoice number + amount + date + seller tax ID, groups exact duplicates,
+and lists near duplicates (same seller and amount within a few days under a
+different fingerprint) for human review — near duplicates are never
+auto-excluded. See <a href="examples.html#ex04_dedup">example 4</a>.</p>
+
+<h3 id="reconcile">How do I reconcile against my accounting ledger?</h3>
+<p>Export the ledger as CSV with at least an invoice-number and a total
+column (Chinese headers work too), then pass <code>--ledger ledger.csv</code>.
+You get matched counts, amount mismatches with the exact delta and the
+ledger line number, invoices missing from the ledger, and ledger rows with
+no invoice. See <a href="examples.html#ex05_reconcile">example 5</a>.</p>
+
+<h3 id="excel">Why does the Excel CSV start with a BOM and quote some cells?</h3>
+<p>The BOM (<code>EF BB BF</code>) is how Excel on Windows detects UTF-8;
+without it, Chinese vendor names open as mojibake. Quoting follows RFC 4180,
+line endings are CRLF, and cells starting with <code>=</code>, <code>+</code>,
+<code>-</code>, or <code>@</code> are prefixed with a single quote so a
+vendor name can never execute as a spreadsheet formula. See
+<a href="examples.html#ex06_excel_csv">example 6</a>.</p>
+
+<h3 id="anomalies">What happens to invoices with errors, like tax exceeding the total?</h3>
+<p>They are flagged with stable machine-readable codes
+(<code>MISSING_*</code>, <code>NEGATIVE_TOTAL</code>,
+<code>TAX_EXCEEDS_TOTAL</code>, <code>AMOUNT_MISMATCH</code>,
+<code>FUTURE_DATE</code>, <code>EXPIRED_DATE</code>, <code>DUPLICATE</code>),
+listed in <code>anomalies.csv</code> and the processing log, and counted in
+the summaries instead of being silently summed.</p>
+
+<h3 id="privacy">Does my invoice data leave my machine?</h3>
+<p>No. The package is pure standard-library Python with no network calls;
+extraction is deterministic rules plus <code>Decimal</code> arithmetic, so
+the same input always yields the same output.</p>
+</main>
+<footer>invoice-automation-kit · MIT license · zero dependencies · Python 3.11+</footer>
+</body>
+</html>

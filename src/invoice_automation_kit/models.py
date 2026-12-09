@@ -27,6 +27,12 @@ class Invoice:
     raw_text: str = ""
     issues: list[str] = field(default_factory=list)
     is_duplicate: bool = False
+    # v2: base-currency normalization (filled by currency.normalize_invoice)
+    base_currency: Optional[str] = None
+    exchange_rate: Optional[Decimal] = None
+    subtotal_base: Optional[Decimal] = None
+    tax_base: Optional[Decimal] = None
+    total_base: Optional[Decimal] = None
 
     def fingerprint(self) -> tuple[str, str, str]:
         """Deduplication fingerprint: invoice number + vendor + total."""
@@ -34,6 +40,16 @@ class Invoice:
         vendor = " ".join((self.vendor or "").strip().lower().split())
         total = f"{self.total:.2f}" if self.total is not None else ""
         return (number, vendor, total)
+
+    def fingerprint_hash(self) -> str:
+        """v2 SHA-256 fingerprint: number + amount + date + seller tax ID.
+
+        Delegates to :func:`invoice_automation_kit.dedup.invoice_fingerprint`
+        (imported lazily to keep the model module dependency-free).
+        """
+        from .dedup import invoice_fingerprint
+
+        return invoice_fingerprint(self)
 
     @property
     def has_issues(self) -> bool:
@@ -86,6 +102,10 @@ class ProcessResult:
     log_entries: list[FileLogEntry] = field(default_factory=list)
     input_dir: str = ""
     out_dir: str = ""
+    # v2: populated when the corresponding options are requested
+    base_currency: str = ""
+    dedup_report: object = None
+    reconciliation: object = None
 
     @property
     def total_count(self) -> int:
