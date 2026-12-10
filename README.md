@@ -430,4 +430,4 @@ The BOM (`EF BB BF`) is how Excel on Windows detects UTF-8; without it, Chinese 
 
 ---
 
-*Need this adapted to your files and rules, or done for you? Custom service: [Data Cleaning — Excel/CSV to analysis-ready files](https://www.fiverr.com/dishaodev/clean-your-messy-excel-or-csv-data-and-return-a-tidy-analysis-ready-file) (from $30). Related open-source tools: [expense-tracker-pro](https://github.com/shaodi2026/expense-tracker-pro), [data-quality-checker](https://github.com/shaodi2026/data-quality-checker), [spreadsheet-automation-pro](https://github.com/shaodi2026/spreadsheet-automation-pro).*
+*Need this adapted to your files and rules, or done for you? Custom service: [Data Cleaning — Excel/CSV to analysis-ready files](https://contra.com/dishaodev/work) (from $30). Related open-source tools: [expense-tracker-pro](https://github.com/shaodi2026/expense-tracker-pro), [data-quality-checker](https://github.com/shaodi2026/data-quality-checker), [spreadsheet-automation-pro](https://github.com/shaodi2026/spreadsheet-automation-pro).*
