@@ -359,7 +359,7 @@ deterministic, so a like-for-like offline benchmark does not apply.
 
 ## Use it to deliver client work
 
-- **Expense-cleanup jobs:** run a client's folder of invoice exports through the CLI, hand back `invoices_excel.csv` plus the anomaly and ledger-diff reports as your review sheet, and bill for the reconciliation rather than the typing. It fits naturally as the engine behind a Fiverr data-cleaning / Excel-automation service.
+- **Expense-cleanup jobs:** run a client's folder of invoice exports through the CLI, hand back `invoices_excel.csv` plus the anomaly and ledger-diff reports as your review sheet, and bill for the reconciliation rather than the typing. It fits naturally as the engine behind a freelance data-cleaning / Excel-automation service.
 - **Template packs:** bundle the reconciliation outputs with your own spreadsheet templates (e.g. a Gumroad bookkeeping kit) so buyers get extraction + reporting, not just blank tables.
 - **Monthly bookkeeping routine:** drop each month's invoice texts into a folder, run one command with `--rates` and `--ledger`, and archive the CSVs + JSONL log as the audit trail. Every run is reproducible.
 
